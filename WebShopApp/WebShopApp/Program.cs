@@ -1,8 +1,12 @@
 
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+
 using WebShopApp.Infrastructure.Data;
 using WebShopApp.Infrastructure.Data.Entities;
+using WebShopApp.Infrastructure.Data.Infrastructure;
+using WebShopApp.Core.Contracts;
+using WebShopApp.Core.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -10,7 +14,8 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(connectionString));
+    options.UseLazyLoadingProxies()
+           .UseSqlServer(connectionString));
 
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
@@ -23,11 +28,17 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
     options.Password.RequireNonAlphanumeric = false;
     options.Password.RequiredLength = 5;
 })
+.AddRoles<IdentityRole>()
 .AddEntityFrameworkStores<ApplicationDbContext>();
+
+builder.Services.AddScoped<ICategoryService, CategoryService>();
+builder.Services.AddScoped<IBrandService, BrandService>();
 
 builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
+
+await app.PrepareDatabase();
 
 if (app.Environment.IsDevelopment())
 {
@@ -44,6 +55,7 @@ app.UseStaticFiles();
 
 app.UseRouting();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllerRoute(
